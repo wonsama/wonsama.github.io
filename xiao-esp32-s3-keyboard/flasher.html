@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ghost HID — XIAO ESP32-S3 Web Firmware Flasher</title>
+    <script
+      type="module"
+      src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"
+    ></script>
+    <style>
+      :root {
+        --bg: #f0eee9;
+        --surface: #faf9f6;
+        --surface-2: #eae6de;
+        --border: #d5d0c6;
+        --text: #16181d;
+        --muted: #5a5f6b;
+        --accent: #ff4d1a;
+        --accent-dark: #d93a0b;
+        --oled-bg: #121417;
+        --oled-text: #f2f4f8;
+        --ok: #16a34a;
+        --warn-bg: rgba(255, 77, 26, 0.1);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111317;
+          --surface: #1a1d24;
+          --surface-2: #222630;
+          --border: #2c313d;
+          --text: #f2f4f8;
+          --muted: #9ba3b4;
+          --accent: #ff5722;
+          --accent-dark: #d84315;
+          --oled-bg: #0b0d10;
+          --oled-text: #f2f4f8;
+          --ok: #22c55e;
+          --warn-bg: rgba(255, 87, 34, 0.14);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR",
+          sans-serif;
+        background-color: var(--bg);
+        background-image: radial-gradient(
+          rgba(128, 128, 128, 0.14) 1px,
+          transparent 1px
+        );
+        background-size: 16px 16px;
+        color: var(--text);
+        line-height: 1.65;
+        min-height: 100vh;
+      }
+      header {
+        background: var(--oled-bg);
+        color: var(--oled-text);
+        padding: 18px 24px;
+        border-bottom: 2px solid var(--accent);
+      }
+      .header-inner {
+        max-width: 780px;
+        margin: 0 auto;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 20px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+      }
+      .brand span {
+        color: var(--accent);
+      }
+      .lang-switch {
+        display: inline-flex;
+        gap: 6px;
+        background: #1d2129;
+        padding: 4px;
+        border-radius: 8px;
+        border: 1px solid #2f3542;
+      }
+      .lang-btn {
+        border: none;
+        background: transparent;
+        color: #a0a8b8;
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .lang-btn.active {
+        background: var(--accent);
+        color: #ffffff;
+      }
+      main {
+        max-width: 780px;
+        margin: 28px auto 48px;
+        padding: 0 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1.5px solid var(--border);
+        border-radius: 16px;
+        padding: 26px 24px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 23px;
+        line-height: 1.3;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 0 0 12px;
+      }
+      .meta {
+        color: var(--muted);
+        font-size: 13px;
+        margin-bottom: 18px;
+      }
+      .pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 22px;
+      }
+      .pill {
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 4px 12px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .install-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        padding: 24px 18px;
+        background: var(--surface-2);
+        border: 1.5px solid var(--border);
+        border-radius: 14px;
+        text-align: center;
+      }
+      esp-web-install-button {
+        --esp-tools-button-color: var(--accent);
+        --esp-tools-button-text-color: #ffffff;
+      }
+      .install-btn {
+        appearance: none;
+        border: none;
+        background: linear-gradient(180deg, #ff5e2e 0%, #e03c0b 100%);
+        color: #ffffff;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        padding: 15px 30px;
+        border-radius: 12px;
+        box-shadow:
+          0 4px 0 #9b2606,
+          0 8px 18px rgba(255, 77, 26, 0.28);
+        cursor: pointer;
+        transition: transform 0.08s ease;
+      }
+      .install-btn:active {
+        transform: translateY(2px);
+        box-shadow: 0 2px 0 #9b2606;
+      }
+      .unsupported-box {
+        background: var(--warn-bg);
+        border: 1.5px solid var(--accent);
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 13.5px;
+        text-align: left;
+      }
+      .steps {
+        margin: 0;
+        padding-left: 20px;
+      }
+      .steps li {
+        margin-bottom: 10px;
+        font-size: 14.5px;
+      }
+      .tip-box {
+        margin-top: 14px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: var(--warn-bg);
+        border-left: 4px solid var(--accent);
+        font-size: 13.5px;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12.5px;
+        background: var(--surface-2);
+        padding: 2px 6px;
+        border-radius: 4px;
+        border: 1px solid var(--border);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        margin-top: 8px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--border);
+      }
+      th {
+        color: var(--muted);
+        font-weight: 700;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+        font-weight: 700;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      .hidden {
+        display: none;
+      }
+      footer {
+        text-align: center;
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="header-inner">
+        <div class="brand">GHOST <span>HID</span> &middot; FLASHER</div>
+        <div class="lang-switch" role="tablist" aria-label="Language">
+          <button
+            id="btn-en"
+            class="lang-btn active"
+            type="button"
+            onclick="setLang('en')"
+          >
+            English
+          </button>
+          <button
+            id="btn-ko"
+            class="lang-btn"
+            type="button"
+            onclick="setLang('ko')"
+          >
+            한국어
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="card">
+        <h1 data-i18n="title">XIAO ESP32-S3 One-Click Firmware Installer</h1>
+        <div class="meta" data-i18n="meta">
+          Target: Seeed Studio XIAO ESP32-S3 (8MB Flash, OPI PSRAM) &middot;
+          Firmware v1.2.3
+        </div>
+        <div class="pills">
+          <span class="pill">FW v1.2.3</span>
+          <span class="pill">ESP32-S3 USB HID</span>
+          <span class="pill">BLE 5.0 NUS</span>
+          <span class="pill">WebSerial (Chrome / Edge)</span>
+        </div>
+
+        <div class="install-box">
+          <esp-web-install-button manifest="./firmware/manifest.json">
+            <button slot="activate" class="install-btn" data-i18n="installBtn">
+              INSTALL GHOST HID v1.2.3
+            </button>
+            <div
+              slot="unsupported"
+              class="unsupported-box"
+              data-i18n="unsupported"
+            >
+              WebSerial is not supported in this browser. Please open this page
+              in desktop Google Chrome or Microsoft Edge (HTTPS), or use the
+              built-in USB-C Installer inside the Ghost HID Android app.
+            </div>
+            <div
+              slot="not-allowed"
+              class="unsupported-box"
+              data-i18n="notAllowed"
+            >
+              WebSerial requires HTTPS (or localhost). Please open via
+              https://wonsama.github.io/xiao-esp32-s3-keyboard/flasher.html.
+            </div>
+          </esp-web-install-button>
+          <div
+            style="font-size: 12.5px; color: var(--muted)"
+            data-i18n="installHint"
+          >
+            Connect XIAO ESP32-S3 to your PC via a data-capable USB-C cable,
+            then click the button above.
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="stepsTitle">Step-by-Step Initial Setup</h2>
+        <ol class="steps">
+          <li data-i18n="step1">
+            Use a <strong>data-capable USB-C cable</strong> (charge-only cables
+            will not appear in the port list).
+          </li>
+          <li data-i18n="step2">
+            Plug your Seeed Studio XIAO ESP32-S3 directly into your computer's
+            USB port.
+          </li>
+          <li data-i18n="step3">
+            Click <strong>INSTALL GHOST HID</strong> above and select the serial
+            port labeled <code>USB JTAG/serial debug unit</code> (or
+            <code>cu.usbmodem...</code>).
+          </li>
+          <li data-i18n="step4">
+            Wait ~15–25 seconds until installation reaches 100%, then unplug and
+            re-plug the dongle once.
+          </li>
+          <li data-i18n="step5">
+            Open the <strong>Ghost HID Android app</strong>, tap
+            <code>CONNECT</code>, and pair with <code>ghost-hid-XXXX</code>.
+            Future updates can be installed wirelessly via BLE OTA inside the
+            app.
+          </li>
+        </ol>
+        <div class="tip-box" data-i18n="bootTip">
+          <strong>Troubleshooting (Port not visible or sync fails):</strong>
+          Hold down the tiny <code>B</code> (BOOT) button on the XIAO ESP32-S3
+          board while plugging in the USB-C cable, then release it after 1
+          second and click Install again.
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="flashMapTitle">Bundled Flash Partition Map (v1.2.3)</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Offset</th>
+              <th>File</th>
+              <th data-i18n="colRole">Role</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>0x00000</code></td>
+              <td><code>bootloader.bin</code></td>
+              <td data-i18n="roleBoot">
+                ESP32-S3 2nd-stage Bootloader (8MB DIO)
+              </td>
+            </tr>
+            <tr>
+              <td><code>0x08000</code></td>
+              <td><code>partitions.bin</code></td>
+              <td data-i18n="rolePart">
+                Dual-OTA Partition Table (app0 / app1)
+              </td>
+            </tr>
+            <tr>
+              <td><code>0x0E000</code></td>
+              <td><code>boot_app0.bin</code></td>
+              <td data-i18n="roleOta">OTA Data Selector (boots app0)</td>
+            </tr>
+            <tr>
+              <td><code>0x10000</code></td>
+              <td><code>ghost-hid.bin</code></td>
+              <td data-i18n="roleApp">Ghost HID Firmware v1.2.3</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <footer>
+        <a
+          href="https://github.com/wonsama/xiao-esp32-s3-keyboard"
+          target="_blank"
+          rel="noopener"
+          >GitHub Repository</a
+        >
+        &middot;
+        <a href="./privacy.html">Privacy Policy</a>
+        &middot;
+        <a href="./receiver.html">Z85 Receiver</a>
+      </footer>
+    </main>
+
+    <script>
+      const I18N = {
+        en: {
+          title: "XIAO ESP32-S3 One-Click Firmware Installer",
+          meta: "Target: Seeed Studio XIAO ESP32-S3 (8MB Flash, OPI PSRAM) · Firmware v1.2.3",
+          installBtn: "INSTALL GHOST HID v1.2.3",
+          unsupported:
+            "WebSerial is not supported in this browser. Please open this page in desktop Google Chrome or Microsoft Edge (HTTPS), or use the built-in USB-C Installer inside the Ghost HID Android app.",
+          notAllowed:
+            "WebSerial requires HTTPS (or localhost). Please open via https://wonsama.github.io/xiao-esp32-s3-keyboard/flasher.html.",
+          installHint:
+            "Connect XIAO ESP32-S3 to your PC via a data-capable USB-C cable, then click the button above.",
+          stepsTitle: "Step-by-Step Initial Setup",
+          step1:
+            "Use a <strong>data-capable USB-C cable</strong> (charge-only cables will not appear in the port list).",
+          step2:
+            "Plug your Seeed Studio XIAO ESP32-S3 directly into your computer's USB port.",
+          step3:
+            "Click <strong>INSTALL GHOST HID</strong> above and select the serial port labeled <code>USB JTAG/serial debug unit</code> (or <code>cu.usbmodem...</code>).",
+          step4:
+            "Wait ~15–25 seconds until installation reaches 100%, then unplug and re-plug the dongle once.",
+          step5:
+            "Open the <strong>Ghost HID Android app</strong>, tap <code>CONNECT</code>, and pair with <code>ghost-hid-XXXX</code>. Future updates can be installed wirelessly via BLE OTA inside the app.",
+          bootTip:
+            "<strong>Troubleshooting (Port not visible or sync fails):</strong> Hold down the tiny <code>B</code> (BOOT) button on the XIAO ESP32-S3 board while plugging in the USB-C cable, then release it after 1 second and click Install again.",
+          flashMapTitle: "Bundled Flash Partition Map (v1.2.3)",
+          colRole: "Role",
+          roleBoot: "ESP32-S3 2nd-stage Bootloader (8MB DIO)",
+          rolePart: "Dual-OTA Partition Table (app0 / app1)",
+          roleOta: "OTA Data Selector (boots app0)",
+          roleApp: "Ghost HID Firmware v1.2.3",
+        },
+        ko: {
+          title: "XIAO ESP32-S3 원클릭 웹 펌웨어 설치기",
+          meta: "대상 보드: Seeed Studio XIAO ESP32-S3 (8MB Flash, OPI PSRAM) · 펌웨어 v1.2.3",
+          installBtn: "GHOST HID v1.2.3 설치하기",
+          unsupported:
+            "현재 브라우저는 WebSerial을 지원하지 않습니다. PC의 Google Chrome 또는 Microsoft Edge 브라우저에서 열거나, Ghost HID Android 앱 내장 USB-C 펌웨어 설치 기능을 사용해 주세요.",
+          notAllowed:
+            "WebSerial은 HTTPS 환경에서만 동작합니다. https://wonsama.github.io/xiao-esp32-s3-keyboard/flasher.html 로 접속해 주세요.",
+          installHint:
+            "데이터 지원 USB-C 케이블로 XIAO ESP32-S3를 PC에 연결한 뒤 위 버튼을 클릭하세요.",
+          stepsTitle: "최초 설치 순서",
+          step1:
+            "반드시 <strong>데이터 전송을 지원하는 USB-C 케이블</strong>을 사용하세요 (충전 전용 케이블 불가).",
+          step2:
+            "Seeed Studio XIAO ESP32-S3 동글을 PC의 USB 포트에 직접 꽂으세요.",
+          step3:
+            "상단의 <strong>GHOST HID v1.2.3 설치하기</strong> 버튼을 누르고 포트 목록에서 <code>USB JTAG/serial debug unit</code> (또는 <code>cu.usbmodem...</code>)을 선택하세요.",
+          step4:
+            "설치가 100% 완료될 때까지 약 15~25초 기다린 뒤, 동글을 한 번 뺐다가 다시 꽂으세요.",
+          step5:
+            "<strong>Ghost HID Android 앱</strong>에서 <code>연결</code>을 눌러 <code>ghost-hid-XXXX</code>와 연결하세요. 이후 업데이트는 앱에서 무선(BLE OTA)으로 진행할 수 있습니다.",
+          bootTip:
+            "<strong>인식이 안 되거나 연결에 실패할 때:</strong> XIAO ESP32-S3 보드의 작은 <code>B</code>(BOOT) 버튼을 누른 상태로 USB-C를 꽂고 1초 뒤 손을 뗀 다음 다시 설치 버튼을 누르세요.",
+          flashMapTitle: "포함된 플래시 파티션 구성 (v1.2.3)",
+          colRole: "역할",
+          roleBoot: "ESP32-S3 2단계 부트로더 (8MB DIO)",
+          rolePart: "듀얼 OTA 파티션 테이블 (app0 / app1)",
+          roleOta: "OTA 부팅 슬롯 선택 데이터 (app0 부팅)",
+          roleApp: "Ghost HID 펌웨어 v1.2.3",
+        },
+      };
+
+      function setLang(lang) {
+        const safe = I18N[lang] ? lang : "en";
+        const dict = I18N[safe];
+        document.documentElement.lang = safe;
+        document
+          .getElementById("btn-en")
+          .classList.toggle("active", safe === "en");
+        document
+          .getElementById("btn-ko")
+          .classList.toggle("active", safe === "ko");
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const key = el.getAttribute("data-i18n");
+          if (dict[key]) el.innerHTML = dict[key];
+        });
+      }
+
+      if ((navigator.language || "").toLowerCase().startsWith("ko")) {
+        setLang("ko");
+      }
+    </script>
+  </body>
+</html>
